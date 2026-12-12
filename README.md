@@ -3,7 +3,7 @@
 A PlayStation 5 style home screen for Hyprland, built on Quickshell + matugen.
 
 ```
-./install.sh      # symlinks into ~/.config and ~/.local/bin
+./install.sh      # links into ~/.config and ~/.local/bin, installs missing packages
 viii start        # stops glyph, starts viii
 viii log          # shell log
 viii glyph        # back to the old shell
@@ -162,9 +162,11 @@ Ctrl+Shift+Esc                             # inside the setup: leave it (marks i
 viii-deps --info | --install --dry-run     # what the installer would do, changes nothing
 ```
 
-`install.sh [--dry-run] [--no-start]` checks every target first, backs up whatever is occupied to
+`install.sh [--dry-run] [--no-start] [--no-deps]` checks every target first, backs up whatever is occupied to
 `~/.local/state/viii/backups/<time>/` (with a `RESTORE.sh`), then links `bin/*` into `~/.local/bin` and every other
-folder into `~/.config` (`quickshell` goes to `~/.config/quickshell/viii`).
+folder into `~/.config` (`quickshell` goes to `~/.config/quickshell/viii`). It then installs any missing
+dependencies (including Python Pillow, used for the per-app tile colours) through `viii-deps`; `--no-deps` skips
+that step.
 
 `quickshell/setup/keyboard.svg` is 640x224; its Super key is at (72,180), 46x36 (the ring in `PairScreen.qml` uses these).
 

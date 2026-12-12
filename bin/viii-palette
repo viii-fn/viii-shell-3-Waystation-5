@@ -4,6 +4,11 @@
 #        viii-palette --selftest                   -> runs on a dozen installed apps and prints what it decides
 import colorsys, json, os, shutil, subprocess, sys, tempfile, time
 
+try:                                    # Pillow: needed when ImageMagick is not installed
+    from PIL import Image
+except Exception:                       # optional at runtime; viii-deps offers to install it
+    Image = None
+
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "viii", "palettes")
 LOG = os.path.join(CACHE, ".log")
@@ -163,14 +168,19 @@ def render(icon, out):
         rc, _, err = run([IM, icon + "[0]", "-background", "none", "-resize", "256x256", out])
         if rc == 0 and os.path.exists(out) and os.path.getsize(out) > 0:
             return True
+    if Image is not None:
+        try:
+            im = Image.open(icon)
+            im.thumbnail((256, 256))
+            im.save(out, "PNG")
+            return os.path.exists(out) and os.path.getsize(out) > 0
+        except Exception as e:
+            log("Pillow could not render %s: %s" % (icon, e))
     return False
 
 
-def dominant(png):
-    """-> '#rrggbb' dominant colour, 'neutral' for grey/black/white icons, None if unreadable"""
-    rc, data, err = run([IM, png, "-alpha", "on", "-background", "none", "-resize", "64x64", "-depth", "8", "rgba:-"])
-    if rc != 0 or len(data) < 4:
-        return None
+def _dominant_rgba(data):
+    """RGBA bytes -> '#rrggbb', 'neutral' (grey/black/white), or None when there is no pixel"""
     n = colourful = 0
     bins = [[0.0, 0.0, 0.0, 0.0] for _ in range(24)]  # weight, r, g, b (weighted sums)
     for i in range(0, len(data) - 3, 4):
@@ -199,6 +209,22 @@ def dominant(png):
     if w <= 0:
         return "neutral"
     return "#%02x%02x%02x" % (int(r / w), int(g / w), int(b / w))
+
+
+def dominant(png):
+    """-> '#rrggbb' dominant colour, 'neutral' for grey/black/white icons, None if unreadable"""
+    if IM:
+        rc, data, err = run([IM, png, "-alpha", "on", "-background", "none", "-resize", "64x64", "-depth", "8", "rgba:-"])
+        if rc == 0 and len(data) >= 4:
+            return _dominant_rgba(data)
+    if Image is not None:
+        try:
+            im = Image.open(png).convert("RGBA")
+            im.thumbnail((64, 64))
+            return _dominant_rgba(im.tobytes())
+        except Exception as e:
+            log("Pillow could not read %s: %s" % (png, e))
+    return None
 
 
 def norm(x):
@@ -246,7 +272,14 @@ def matugen_palette(hexcol, png_dir):
         ("color-hex", ["matugen", "color", "hex", hexcol, "--dry-run", "--json", "hex", "--mode", "dark"]),
     ]
     solid = os.path.join(png_dir, "solid.png")
-    if IM and run([IM, "-size", "64x64", "xc:" + hexcol, solid])[0] == 0:
+    made = bool(IM and run([IM, "-size", "64x64", "xc:" + hexcol, solid])[0] == 0)
+    if not made and Image is not None:
+        try:
+            Image.new("RGB", (64, 64), hexcol).save(solid, "PNG")
+            made = True
+        except Exception as e:
+            log("Pillow could not make the solid colour: %s" % e)
+    if made:
         tries.append(("image-prefer", ["matugen", "image", solid, "--dry-run", "--json", "hex", "--mode", "dark", "--prefer", "saturation"]))
     for how, cmd in tries:
         rc, out, err = run(cmd)
@@ -281,9 +314,9 @@ def make(icon, key):
         png = os.path.join(work, "icon.png")
         if not render(icon, png):
             return None, False, "cannot render icon file %s" % icon
-        dom = dominant(png) if IM else None
+        dom = dominant(png) if (IM or Image is not None) else None
         if dom is None:
-            return None, False, "cannot read pixels"
+            return None, False, "cannot read pixels (install ImageMagick or Python Pillow)"
         if dom == "neutral":
             pal, note = dict(NEUTRAL), "neutral"
         else:
@@ -313,7 +346,7 @@ def palette(icon, key):
 
 def selftest():
     import configparser, glob
-    print("matugen:", (run(["matugen", "--version"])[1] or b"MISSING").decode().strip(), "| imagemagick:", IM, "| resvg:", shutil.which("resvg"))
+    print("matugen:", (run(["matugen", "--version"])[1] or b"MISSING").decode().strip(), "| imagemagick:", IM, "| resvg:", shutil.which("resvg"), "| pillow:", "yes" if Image is not None else "missing")
     print("scanning icon folders (first run only, can take a few seconds)...", flush=True)
     t0 = time.time(); n = sum(len(v) for v in icon_index().values())
     print("  %d icon files indexed in %.1fs; icon theme order: %s" % (n, time.time() - t0, ", ".join(theme_order()[:4])), flush=True)

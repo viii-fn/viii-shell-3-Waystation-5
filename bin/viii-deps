@@ -34,6 +34,8 @@ unset VIII_PW
 
 # ------------------------------------------------------------------ the dependency table
 # id|label|commands that prove it is installed|arch package|fedora package|debian package|required (1) or optional (0)
+# The check is a command list ("qs quickshell"), "font:Name", or "py:MODULE" for a Python module
+# (Pillow is py:PIL: the shell uses it to read app-icon colours).
 # Package names are best effort: each one is checked against your repositories before installing, so a wrong or
 # missing name is reported ("not in your repositories"), never a failed install.
 DEPS=(
@@ -49,6 +51,7 @@ DEPS=(
     "fish|fish|fish|fish|fish|fish|1"
     "starship|starship|starship|starship|starship|starship|1"
     "python|Python 3|python3|python|python3|python3|1"
+    "pillow|Python Pillow|py:PIL|python-pillow|python3-pillow|python3-pil|1"
     "libnotify|libnotify|notify-send|libnotify|libnotify|libnotify-bin|1"
     "recorder|gpu-screen-recorder|gpu-screen-recorder|gpu-screen-recorder|gpu-screen-recorder||0"
     "inter|Inter font|font:Inter|inter-font|rsms-inter-fonts|fonts-inter|0"
@@ -100,9 +103,14 @@ have_cmd() { # have_cmd "cmd1 cmd2": true when any of them is on PATH
     for c in $1; do command -v "$c" >/dev/null 2>&1 && return 0; done
     return 1
 }
-have_dep() { # a command list, or "font:Name" (font names may contain spaces)
+have_dep() { # a command list, "font:Name" (font names may contain spaces), or "py:MODULE"
     local chk="$1"
     if [[ "$chk" == font:* ]]; then fc-list 2>/dev/null | grep -qi -- "${chk#font:}"; return; fi
+    if [[ "$chk" == py:* ]]; then
+        command -v python3 >/dev/null 2>&1 || return 1
+        python3 -c "import ${chk#py:}" >/dev/null 2>&1
+        return
+    fi
     have_cmd "$chk"
 }
 
@@ -158,6 +166,13 @@ check_auth() { # returns 0 when administrator access works
         echo "@auth fail"; return 77
     fi
     sudo -n true >/dev/null 2>&1 && return 0
+    # A terminal can answer sudo's password prompt (install.sh and `viii-deps --install`).
+    # Authenticate now, on the real terminal; the installs below then use the cached sudo credentials.
+    # The first-run setup runs with pipes, so it still gets @auth need and shows its own password dialog.
+    if [[ -t 0 ]]; then
+        if sudo -v; then return 0; fi
+        echo "@auth fail"; return 77
+    fi
     echo "@auth need"; return 78
 }
 
@@ -167,7 +182,7 @@ do_install() {
     detect
     if [[ "$FAMILY" == unknown ]]; then
         echo "@msg Waystation's automatic installer supports Arch, Fedora and Debian-based systems (this one is: $PRETTY)."
-        echo "@msg Install by hand: quickshell matugen resvg imagemagick brightnessctl networkmanager hyprlock kitty fish starship python libnotify"
+        echo "@msg Install by hand: quickshell matugen resvg imagemagick brightnessctl networkmanager hyprlock kitty fish starship python python-pillow libnotify"
         return 3
     fi
     check_auth || return $?

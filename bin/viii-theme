@@ -5,7 +5,20 @@
 #   --shell-only only the shell colours (~/.cache/viii/theme.json)
 #   (no image)   reuse the last wallpaper
 set -u
-P="$HOME/viii-shell-3"
+# The project root: this script may run from the checkout (bin/viii-theme) or through the
+# ~/.local/bin symlink the installer creates. Resolve the real file, then step out of bin/.
+self="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+P="$(cd "$(dirname "$self")/.." 2>/dev/null && pwd || true)"
+if [ ! -d "$P/matugen" ]; then
+  # historical location, or VIII_ROOT for unusual layouts
+  for c in "${VIII_ROOT:-}" "$HOME/viii-shell-3"; do
+    if [ -n "$c" ] && [ -d "$c/matugen" ]; then P="$c"; break; fi
+  done
+fi
+if [ ! -d "$P/matugen" ]; then
+  echo "viii-theme: cannot find the project folder (matugen/ is missing next to $self)" >&2
+  exit 1
+fi
 W="$P/assets"
 D="$HOME/.config/viii/wallpaper-dir"
 if [ -s "$D" ]; then
@@ -29,6 +42,16 @@ done
 [ -f "$img" ] || { echo "viii-theme: no image (give a path, or --random)"; exit 1; }
 img="$(readlink -f "$img")"
 
+# matugen does not expand environment variables in config paths, and the installed copy of the
+# project can live anywhere. Build a temporary config whose template paths point at this checkout,
+# so theming works from ~/viii-shell-3, a git checkout, or any other folder.
+cfg_src="$P/matugen/$cfg"
+[ -f "$cfg_src" ] || { echo "viii-theme: missing $cfg_src"; exit 1; }
+tmpcfg="$(mktemp "${TMPDIR:-/tmp}/viii-matugen.XXXXXX.toml")" || exit 1
+trap 'rm -f "$tmpcfg"' EXIT INT TERM
+sed -e "s|~/.config/matugen/templates|$P/matugen/templates|g" \
+    -e "s|~/viii-shell-3/matugen|$P/matugen|g" "$cfg_src" > "$tmpcfg"
+
 # GTK4: tools like nwg-look symlink ~/.config/gtk-4.0/gtk.css to a root-owned theme file, and matugen then dies
 # with "Permission denied". Keep a real gtk.css that imports that theme plus our colours (viii-colors.css).
 g4="$HOME/.config/gtk-4.0"
@@ -40,11 +63,11 @@ fi
 kind="$("$P/bin/viii-neutral" "$img" 2>/dev/null || echo color)"
 if [ "$kind" = neutral ]; then
   # black/white wallpaper: a monochrome scheme, so the terminal, fish and GTK come out black and white (not a random hue)
-  matugen --config "$P/matugen/$cfg" image "$img" --mode dark --type scheme-monochrome --prefer saturation \
-    || matugen --config "$P/matugen/$cfg" image "$img" --mode dark --prefer saturation \
+  matugen --config "$tmpcfg" image "$img" --mode dark --type scheme-monochrome --prefer saturation \
+    || matugen --config "$tmpcfg" image "$img" --mode dark --prefer saturation \
     || { echo "viii-theme: matugen failed (nothing changed)"; exit 1; }
 else
-  matugen --config "$P/matugen/$cfg" image "$img" --mode dark --prefer saturation || { echo "viii-theme: matugen failed (nothing changed)"; exit 1; }
+  matugen --config "$tmpcfg" image "$img" --mode dark --prefer saturation || { echo "viii-theme: matugen failed (nothing changed)"; exit 1; }
 fi
 grep -q '"primary": "#' "$HOME/.cache/viii/theme.json" 2>/dev/null || { echo "viii-theme: theme.json has no colours: template syntax problem"; exit 1; }
 

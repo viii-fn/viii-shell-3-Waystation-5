@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
 # viii-shell-3 (Waystation) installer. Safe to re-run.
 #
-#   ./install.sh [--dry-run] [--no-start]
+#   ./install.sh [--dry-run] [--no-start] [--no-deps]
 #
 #  1. VERIFY   every target is looked at first: free, already ours, or occupied. Nothing is touched yet.
 #  2. BACK UP  everything that is occupied is moved to ~/.local/state/viii/backups/<timestamp>/
 #              (with a RESTORE.sh that puts it all back).
 #  3. LINK     everything in bin/ becomes a symlink in ~/.local/bin; every other folder or file becomes a symlink
 #              in ~/.config (quickshell goes to ~/.config/quickshell/viii, the name `qs -c viii` looks for).
-#  4. Hyprland is reloaded; if it reports a config error the previous ~/.config/hypr is put back.
+#  4. DEPS     anything still missing (Python 3, Pillow, matugen, Quickshell, ...) is installed with viii-deps.
+#  5. Hyprland is reloaded; if it reports a config error the previous ~/.config/hypr is put back.
 #
 # The first-run setup (keyboard, language, display, agreement, dependencies) starts by itself the first time
 # the shell runs, and never again after that.
 set -euo pipefail
 
-DRY=0; START=1
+DRY=0; START=1; DEPS=1
 for a in "$@"; do
     case "$a" in
         --dry-run)  DRY=1 ;;
         --no-start) START=0 ;;
+        --no-deps)  DEPS=0 ;;
         -h|--help)  sed -n '2,15p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) echo "unknown option: $a (try --help)"; exit 2 ;;
     esac
@@ -53,7 +55,9 @@ done
 shopt -u nullglob
 
 ((${#srcs[@]})) || die "nothing to install: $proj/bin and the config folders are missing"
-[[ "$proj" == "$HOME/viii-shell-3" ]] || warn "the project is in $proj, but bin/viii-theme expects ~/viii-shell-3. Move it there (or edit P= in bin/viii-theme)."
+# The helper scripts resolve the project from their own path, so a checkout in any folder works.
+# Only the files they actually read have to be present.
+[[ -d "$proj/matugen/templates" ]] || die "missing $proj/matugen/templates (viii-theme needs the matugen templates)"
 
 # ------------------------------------------------------------------ 1. verify
 # status: ours (already links to the project) | free | occupied
@@ -134,12 +138,31 @@ trap - ERR
 case ":$PATH:" in *":$binhome:"*) ;; *) warn "$binhome is not in your PATH (Hyprland starts the shell with the full path, so that part still works)." ;; esac
 
 missing=()
-for c in quickshell matugen resvg magick hyprctl brightnessctl nmcli hyprlock; do
+for c in quickshell matugen resvg magick python3 hyprctl brightnessctl nmcli hyprlock; do
     command -v "$c" >/dev/null 2>&1 || missing+=("$c")
 done
-((${#missing[@]})) && say "Not installed yet: ${missing[*]}  (the first-run setup offers to install them)"
+# Python Pillow renders and reads app icons for viii-palette (the per-app background colours).
+# The package name differs per distro, so report the module rather than guessing one.
+if command -v python3 >/dev/null 2>&1 && ! python3 -c 'import PIL' >/dev/null 2>&1; then
+    missing+=("python-pillow (PIL)")
+fi
+if ((${#missing[@]})); then
+    say "Not installed yet: ${missing[*]}"
+    if (( DEPS )) && [[ -t 0 ]]; then
+        say "Installing them with viii-deps (sudo may ask for your password)..."
+        if "$proj/bin/viii-deps" --install; then
+            say "Dependencies installed."
+        else
+            warn "some packages could not be installed; the first-run setup can retry them (viii setup reset, then viii start)"
+        fi
+    elif (( DEPS )); then
+        say "Run this from a terminal to install them: $proj/bin/viii-deps --install"
+    else
+        say "Skipped the dependency install (--no-deps). Install them with: $proj/bin/viii-deps --install"
+    fi
+fi
 
-# ------------------------------------------------------------------ 4. Hyprland: reload, and put the old config back on an error
+# ------------------------------------------------------------------ 5. Hyprland: reload, and put the old config back on an error
 hypr="$cfg/hypr"
 hypr_bk=""
 for m in ${moved[@]+"${moved[@]}"}; do [[ "${m%%$'\t'*}" == "$hypr" ]] && hypr_bk="${m#*$'\t'}"; done

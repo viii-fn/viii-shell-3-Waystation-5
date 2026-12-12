@@ -22,6 +22,8 @@ Singleton {
     property bool scanned: false
     property bool scanFailed: false
     property string error: ""
+    property bool autoApplied: false      // tried the "no wallpaper set yet" fallback once this session
+    property bool wallpaperKnown: false   // the saved wallpaper file has been read (or found missing)
     property var added: ({})              // viii-psstore: path -> modification time in seconds (the Wallstore's "New")
 
     function src(p) { return p ? "file://" + encodeURI(p) : ""; }
@@ -55,6 +57,13 @@ Singleton {
         refresh();
     }
     function refresh() { if (!lister.running) { scanFailed = false; lister.running = true; } }
+    // First start (or after the saved wallpaper disappeared): show the first image in the folder
+    // instead of an empty desktop. The user can change it in the Wallstore at any time.
+    function autoApply() {
+        if (autoApplied || !wallpaperKnown || busy || current !== "" || !scanned || files.length === 0) return;
+        autoApplied = true;
+        apply(files[0]);
+    }
     function apply(path) {
         if (busy || !path) return;
         busy = true;
@@ -87,6 +96,7 @@ Singleton {
                 root.files = l;
                 root.scanned = true;
                 if (l.length > 0) root.scanFailed = false;
+                root.autoApply();
             }
         }
     }
@@ -133,7 +143,8 @@ Singleton {
         path: root.home + "/.local/state/viii/wallpaper"
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: root.current = text().trim()
+        onLoaded: { root.current = text().trim(); root.wallpaperKnown = true; root.autoApply(); }
+        onLoadFailed: { root.wallpaperKnown = true; root.autoApply(); }
     }
 
     // wallpapers you applied, most recent first (written by bin/viii-theme)
