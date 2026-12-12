@@ -143,36 +143,37 @@ Item {
         }
     }
 
-    // the checklist: two quiet columns, keyed on the count so a status change updates the text in place
+    // the checklist: three quiet columns, keyed on the count so a status change updates the text in place
     Grid {
-        x: (root.width - 640) / 2
-        y: 336
-        columns: 2
-        columnSpacing: 40
-        rowSpacing: 2
+        x: (root.width - 1140) / 2
+        y: 322
+        columns: 4
+        columnSpacing: 20
+        rowSpacing: 1
         Repeater {
             model: root.ctl.pkgs.length
             delegate: Item {
                 id: cell
                 required property int index
                 readonly property var e: root.ctl.pkgs[index] || ({ label: "", state: "", note: "" })
-                width: 300
-                height: 27
+                width: 270
+                height: 20
                 Txt {
                     x: 2
                     width: 22
                     anchors.verticalCenter: parent.verticalCenter
                     text: cell.e.state === "installing" ? "\u25cc" : (cell.e.state === "ok" || cell.e.state === "have" ? "\u2713" : (cell.e.state === "failed" ? "!" : (cell.e.state === "missing" ? "\u2013" : "\u00b7")))
-                    font.pixelSize: 15
+                    font.pixelSize: 14
                     color: cell.e.state === "failed" ? "#ff6b6b" : (cell.e.state === "installing" ? Theme.accent : (cell.e.state === "ok" ? Theme.fg : Theme.fgDim))
                     RotationAnimator on rotation { from: 0; to: 360; duration: 900; loops: Animation.Infinite; running: cell.e.state === "installing" && root.active }
                 }
                 Txt {
-                    x: 30
-                    width: parent.width - 30
+                    x: 28
+                    width: parent.width - 28
                     anchors.verticalCenter: parent.verticalCenter
                     text: cell.e.label + (cell.e.state === "missing" ? "  \u00b7  " + cell.e.note : "")
-                    font.pixelSize: 15
+                    elide: Text.ElideRight
+                    font.pixelSize: 14
                     color: cell.e.state === "ok" || cell.e.state === "installing" ? Theme.fg : Theme.fgDim
                 }
             }

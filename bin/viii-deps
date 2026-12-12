@@ -43,9 +43,12 @@ DEPS=(
     "quickshell|Quickshell|qs quickshell|quickshell|quickshell|quickshell|1"
     "matugen|matugen|matugen|matugen|matugen|matugen|1"
     "resvg|resvg|resvg|resvg|resvg|resvg|1"
+    "fontconfig|fontconfig|fc-list|fontconfig|fontconfig|fontconfig|1"
     "imagemagick|ImageMagick|magick convert|imagemagick|ImageMagick|imagemagick|1"
     "brightnessctl|brightnessctl|brightnessctl|brightnessctl|brightnessctl|brightnessctl|1"
     "networkmanager|NetworkManager|nmcli|networkmanager|NetworkManager|network-manager|1"
+    "upower|UPower (battery)|upower|upower|upower|upower|0"
+    "bluez|Bluetooth (bluez)|bluetoothctl|bluez-utils|bluez|bluez|0"
     "hyprlock|hyprlock|hyprlock|hyprlock|hyprlock|hyprlock|1"
     "kitty|kitty|kitty|kitty|kitty|kitty|1"
     "fish|fish|fish|fish|fish|fish|1"
@@ -53,9 +56,26 @@ DEPS=(
     "python|Python 3|python3|python|python3|python3|1"
     "pillow|Python Pillow|py:PIL|python-pillow|python3-pillow|python3-pil|1"
     "libnotify|libnotify|notify-send|libnotify|libnotify|libnotify-bin|1"
+    "wireplumber|PipeWire (wpctl)|wpctl|wireplumber|wireplumber|wireplumber|1"
+    "playerctl|playerctl|playerctl|playerctl|playerctl|playerctl|1"
+    "grim|grim|grim|grim|grim|grim|1"
+    "slurp|slurp|slurp|slurp|slurp|slurp|1"
+    "wlclip|wl-clipboard|wl-copy|wl-clipboard|wl-clipboard|wl-clipboard|1"
+    "xdgutils|xdg-utils|xdg-open|xdg-utils|xdg-utils|xdg-utils|1"
     "recorder|gpu-screen-recorder|gpu-screen-recorder|gpu-screen-recorder|gpu-screen-recorder||0"
+    "cliphist|cliphist|cliphist|cliphist|cliphist|cliphist|0"
+    "hyprpicker|hyprpicker|hyprpicker|hyprpicker|hyprpicker|hyprpicker|0"
+    "ydotool|ydotool|ydotool|ydotool|ydotool|ydotool|0"
+    "pavucontrol|pavucontrol|pavucontrol|pavucontrol|pavucontrol|pavucontrol|0"
+    "thunar|Thunar|thunar|thunar|thunar|thunar|0"
+    "firefox|Firefox|firefox|firefox|firefox|firefox-esr|0"
+    "btop|btop|btop|btop|btop|btop|0"
+    "cowsay|cowsay (fish greeting)|cowsay|cowsay|cowsay|cowsay|0"
+    "telegram|Telegram|telegram-desktop Telegram|telegram-desktop|telegram-desktop|telegram-desktop|0"
+    "spotify|Spotify|spotify-launcher spotify|spotify-launcher|||0"
     "inter|Inter font|font:Inter|inter-font|rsms-inter-fonts|fonts-inter|0"
     "nerdsym|Nerd Font symbols|font:Symbols Nerd Font|ttf-nerd-fonts-symbols|||0"
+    "jbmono|JetBrains Mono Nerd Font|font:JetBrainsMono Nerd Font|ttf-jetbrains-mono-nerd|||0"
 )
 
 # ------------------------------------------------------------------ distro
@@ -144,17 +164,20 @@ hint_for() {
 # ------------------------------------------------------------------ modes
 do_info() {
     detect
-    local req_missing=0 row id label chk req
+    local req_missing=0 pending=0 row id label chk req
     for row in "${DEPS[@]}"; do
         IFS='|' read -r id label chk _ _ _ req <<<"$row"
-        [[ "$req" == 1 ]] || continue
-        have_dep "$chk" || req_missing=$((req_missing + 1))
+        if ! have_dep "$chk"; then
+            pending=$((pending + 1))
+            [[ "$req" == 1 ]] && req_missing=$((req_missing + 1))
+        fi
     done
     echo "family=$FAMILY"
     echo "pretty=$PRETTY"
     echo "pm=${PM:-none}"
     echo "auth=$(auth_mode)"
     echo "missing=$req_missing"
+    echo "pending=$pending"
 }
 
 check_auth() { # returns 0 when administrator access works
@@ -182,10 +205,10 @@ do_install() {
     detect
     if [[ "$FAMILY" == unknown ]]; then
         echo "@msg Waystation's automatic installer supports Arch, Fedora and Debian-based systems (this one is: $PRETTY)."
-        echo "@msg Install by hand: quickshell matugen resvg imagemagick brightnessctl networkmanager hyprlock kitty fish starship python python-pillow libnotify"
+        echo "@msg Install by hand what Waystation needs: Hyprland, Quickshell, matugen, resvg, ImageMagick, fontconfig, brightnessctl, NetworkManager, hyprlock, kitty, fish, starship, Python 3 + Pillow, libnotify, WirePlumber, playerctl, grim, slurp, wl-clipboard, xdg-utils."
+        echo "@msg Extras the desktop uses: cliphist, hyprpicker, ydotool, pavucontrol, Thunar, Firefox, btop, Telegram, Spotify, upower, bluez, cowsay, the Inter and Nerd fonts."
         return 3
     fi
-    check_auth || return $?
 
     # plan: tell the UI every dependency up front
     local row id label chk apkg fpkg dpkg req
@@ -194,6 +217,15 @@ do_install() {
         IFS='|' read -r id label chk apkg fpkg dpkg req <<<"$row"
         if have_dep "$chk"; then echo "@plan $id|$label|have"; else echo "@plan $id|$label|pending"; ids+=("$row"); fi
     done
+
+    # nothing is missing: no password prompt, nothing to install
+    if (( ${#ids[@]} == 0 )); then
+        echo "@phase Everything is installed"
+        echo "@progress 1"
+        return 0
+    fi
+
+    check_auth || return $?
 
     if [[ "$FAMILY" == debian ]]; then
         echo "@phase Refreshing package lists"
@@ -250,8 +282,38 @@ do_full_update() {
     do_install
 }
 
+# A person at a terminal gets readable lines; the setup UI reads the "@" protocol over a pipe.
+plain_lines() {
+    local line rest id state pkg
+    while IFS= read -r line; do
+        case "$line" in
+            @plan\ *) : ;;
+            @pkg\ *)
+                rest="${line#@pkg }"; id="${rest%%|*}"; rest="${rest#*|}"
+                state="${rest%%|*}"; pkg="${rest#*|}"
+                case "$state" in
+                    installing) if (( DRY )); then printf '  would install %s\n' "$pkg"; else printf '  installing %s\n' "$pkg"; fi ;;
+                    ok)         (( DRY )) || printf '  installed  %s\n' "$pkg" ;;
+                    missing)    printf '  not in your repositories: %s\n' "$pkg" ;;
+                    failed)     printf '  could not install %s\n' "$pkg" ;;
+                    *)          printf '  %s %s\n' "$state" "$pkg" ;;
+                esac ;;
+            @phase\ *)    printf '\n%s\n' "${line#@phase }" ;;
+            @msg\ *)      printf '%s\n' "${line#@msg }" ;;
+            @auth\ fail)  printf 'Wrong password.\n' ;;
+            @auth\ *|@progress\ *) : ;;
+            *)            printf '%s\n' "$line" ;;
+        esac
+    done
+}
+
 case "$MODE" in
     --info)        do_info; exit 0 ;;
-    --install)     do_install; exit $? ;;
-    --full-update) do_full_update; exit $? ;;
+    --install|--full-update)
+        if [[ -t 1 ]]; then
+            if [[ "$MODE" == --install ]]; then do_install | plain_lines; else do_full_update | plain_lines; fi
+            exit "${PIPESTATUS[0]}"
+        fi
+        if [[ "$MODE" == --install ]]; then do_install; else do_full_update; fi
+        exit $? ;;
 esac

@@ -26,7 +26,7 @@ return {
     audioSettings              = "pavucontrol",
     -- программы спец-воркспейсов (запускаются, если там пусто) и редактор. Бинды читают их при нажатии,
     -- так что свои — в user.lua: require("variables").apps.editor = "codium". Не установлено — откроется пустой
-    -- воркспейс. telegram и spotify ставит install.sh --with
+    -- воркспейс. telegram и spotify можно доставить через экран установки (viii-deps), но они не обязательны.
     apps                       = {
         sysmon        = "kitty --class btop -T btop btop",
         music         = "spotify-launcher",

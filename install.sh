@@ -148,18 +148,20 @@ if command -v python3 >/dev/null 2>&1 && ! python3 -c 'import PIL' >/dev/null 2>
 fi
 if ((${#missing[@]})); then
     say "Not installed yet: ${missing[*]}"
-    if (( DEPS )) && [[ -t 0 ]]; then
-        say "Installing them with viii-deps (sudo may ask for your password)..."
+fi
+if (( DEPS )); then
+    if [[ -t 0 ]]; then
+        say "Checking and installing the packages Waystation needs (sudo may ask for your password)..."
         if "$proj/bin/viii-deps" --install; then
-            say "Dependencies installed."
+            say "Dependency check finished."
         else
             warn "some packages could not be installed; the first-run setup can retry them (viii setup reset, then viii start)"
         fi
-    elif (( DEPS )); then
-        say "Run this from a terminal to install them: $proj/bin/viii-deps --install"
     else
-        say "Skipped the dependency install (--no-deps). Install them with: $proj/bin/viii-deps --install"
+        say "Run this from a terminal to install them: $proj/bin/viii-deps --install"
     fi
+else
+    say "Skipped the dependency install (--no-deps). Install them with: $proj/bin/viii-deps --install"
 fi
 
 # ------------------------------------------------------------------ 5. Hyprland: reload, and put the old config back on an error

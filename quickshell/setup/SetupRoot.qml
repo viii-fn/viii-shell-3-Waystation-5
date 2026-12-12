@@ -243,15 +243,17 @@ Scope {
                 root.family = kv.family || "unknown";
                 root.pretty = kv.pretty || "";
                 root.authMode = kv.auth || "";
+                const pending = parseInt(kv.pending || "0", 10);
                 if (root.family === "unknown") {
                     root.resultText = "Automatic installation supports Arch, Fedora and Debian-based systems.";
                     root.updPhase = "unsupported";
                 } else if (root.authMode === "nosudo") {
                     root.resultText = "sudo is not installed and you are not root, so Waystation can\u2019t install packages for you.";
                     root.updPhase = "unsupported";
-                } else if (root.authMode === "yes") {
+                } else if (root.authMode === "yes" && pending > 0) {
                     root.updPhase = "auth";
                 } else {
+                    // nothing to install: skip the password prompt and report the system as ready
                     root.startInstall();
                 }
             }
