@@ -1338,15 +1338,21 @@ Item {
     function isChg(d) {
         return d.state === UPowerDeviceState.Charging || d.state === UPowerDeviceState.FullyCharged || d.state === UPowerDeviceState.PendingCharge;
     }
+    function battKind(d) {
+        if (!d) return "device";
+        if (d.isLaptopBattery) return "laptop";
+        if (d.type === UPowerDeviceType.GamingInput) return "gamepad";
+        return "device";
+    }
     readonly property var battList: {
         const out = [];
         const main = UPower.displayDevice;
-        if (main && main.isPresent) out.push({ name: "Laptop", pct: main.percentage, chg: isChg(main), dev: main });
+        if (main && main.isPresent) out.push({ name: "Laptop", kind: "laptop", pct: main.percentage, chg: isChg(main), dev: main });
         const l = UPower.devices ? UPower.devices.values : [];
         for (let i = 0; i < l.length; i++) {
             const d = l[i];
             if (!d || d === main || d.powerSupply || d.isLaptopBattery || !(d.percentage > 0)) continue;
-            out.push({ name: d.model || "Device", pct: d.percentage, chg: isChg(d), dev: d });
+            out.push({ name: d.model || "Device", kind: root.battKind(d), pct: d.percentage, chg: isChg(d), dev: d });
         }
         return out.slice(0, 3);
     }
@@ -1947,19 +1953,16 @@ Item {
                             font.weight: Font.Bold
                             color: bc.tone
                         }
-                        Txt {
-                            x: 22
-                            y: 148
-                            width: parent.width - 44
-                            horizontalAlignment: Text.AlignHCenter
-                            text: bc.b ? bc.b.name : ""
-                            font.pixelSize: 19
-                            font.weight: Font.DemiBold
-                            textFormat: Text.PlainText
+                        DeviceGlyph {
+                            x: (parent.width - 30) / 2
+                            y: 146
+                            size: 30
+                            kind: bc.b ? bc.b.kind : "device"
+                            color: Theme.fg
                         }
                         Txt {
                             x: 22
-                            y: 178
+                            y: 183
                             width: parent.width - 44
                             horizontalAlignment: Text.AlignHCenter
                             text: root.battSub(bc.b)

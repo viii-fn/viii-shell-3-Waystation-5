@@ -91,16 +91,22 @@ Item {
     function isCharging(d) {
         return d.state === UPowerDeviceState.Charging || d.state === UPowerDeviceState.FullyCharged || d.state === UPowerDeviceState.PendingCharge;
     }
+    function battKind(d) {
+        if (!d) return "device";
+        if (d.isLaptopBattery) return "laptop";
+        if (d.type === UPowerDeviceType.GamingInput) return "gamepad";
+        return "device";
+    }
     readonly property var batts: {
         if (!root.active) return [];
         const out = [];
         const main = UPower.displayDevice;
-        if (main && main.isPresent) out.push({ name: "Laptop", pct: main.percentage, charging: isCharging(main) });
+        if (main && main.isPresent) out.push({ name: "Laptop", kind: "laptop", pct: main.percentage, charging: isCharging(main) });
         const list = UPower.devices ? UPower.devices.values : [];
         for (let i = 0; i < list.length; i++) {
             const d = list[i];
             if (!d || d === main || d.powerSupply || d.isLaptopBattery || !(d.percentage > 0)) continue;
-            out.push({ name: d.model || "Device", pct: d.percentage, charging: isCharging(d) });
+            out.push({ name: d.model || "Device", kind: root.battKind(d), pct: d.percentage, charging: isCharging(d) });
         }
         return out.slice(0, 3);
     }
@@ -687,7 +693,7 @@ Item {
                                 label: String(Math.round(bat.modelData.pct * 100))
                                 tone: bat.modelData.charging ? "#6bdc8b" : (bat.modelData.pct < 0.15 ? "#ff6b6b" : Theme.fg)
                             }
-                            Txt { x: 50; y: 4; width: 56; text: bat.modelData.name; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            DeviceGlyph { x: 50; y: 2; size: 20; kind: bat.modelData.kind; color: Theme.fg }
                             Txt { x: 50; y: 23; width: 56; text: bat.modelData.charging ? "Charging" : "Battery"; font.pixelSize: 11; color: bat.modelData.charging ? "#6bdc8b" : Theme.fgDim }
                         }
                     }

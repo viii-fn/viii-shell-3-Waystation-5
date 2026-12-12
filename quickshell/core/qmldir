@@ -1,3 +1,4 @@
+DeviceGlyph 1.0 DeviceGlyph.qml
 singleton Motion 1.0 Motion.qml
 singleton Shade 1.0 Shade.qml
 ShadeDriver 1.0 ShadeDriver.qml
