@@ -1347,27 +1347,14 @@ Item {
     readonly property var battList: {
         const out = [];
         const main = UPower.displayDevice;
-        if (main && main.isPresent) out.push({ name: "Laptop", kind: "laptop", pct: main.percentage, chg: isChg(main), dev: main });
+        if (main && main.isPresent) out.push({ kind: "laptop", pct: main.percentage, chg: isChg(main) });
         const l = UPower.devices ? UPower.devices.values : [];
         for (let i = 0; i < l.length; i++) {
             const d = l[i];
             if (!d || d === main || d.powerSupply || d.isLaptopBattery || !(d.percentage > 0)) continue;
-            out.push({ name: d.model || "Device", kind: root.battKind(d), pct: d.percentage, chg: isChg(d), dev: d });
+            out.push({ kind: root.battKind(d), pct: d.percentage, chg: isChg(d) });
         }
         return out.slice(0, 3);
-    }
-    function battSub(b) {
-        if (!b) return "";
-        const d = b.dev;
-        const s = b.chg ? (d.timeToFull > 0 ? d.timeToFull : 0) : (d.timeToEmpty > 0 ? d.timeToEmpty : 0);
-        let t = "";
-        if (s > 0) {
-            const h = Math.floor(s / 3600);
-            const m = Math.floor((s % 3600) / 60);
-            t = h > 0 ? h + " h " + m + " min" : m + " min";
-        }
-        if (b.chg) return b.pct >= 0.99 ? "Fully charged" : "Charging" + (t !== "" ? "\n" + t + " to full" : "");
-        return "On battery" + (t !== "" ? "\n" + t + " left" : "");
     }
     function battTone(b) { return b.chg ? "#6bdc8b" : (b.pct < 0.15 ? "#e5484d" : Theme.fg); }
     readonly property real battX: {
@@ -1955,23 +1942,10 @@ Item {
                         }
                         DeviceGlyph {
                             x: (parent.width - 30) / 2
-                            y: 146
+                            y: 150
                             size: 30
                             kind: bc.b ? bc.b.kind : "device"
                             color: Theme.fg
-                        }
-                        Txt {
-                            x: 22
-                            y: 183
-                            width: parent.width - 44
-                            horizontalAlignment: Text.AlignHCenter
-                            text: root.battSub(bc.b)
-                            font.pixelSize: 14
-                            color: Theme.fgDim
-                            wrapMode: Text.NoWrap
-                            maximumLineCount: 3
-                            lineHeight: 1.15
-                            textFormat: Text.PlainText
                         }
                     }
 
