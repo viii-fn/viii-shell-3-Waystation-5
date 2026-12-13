@@ -107,12 +107,12 @@ PanelWindow {
         libAll = Apps.alphabetical();
         filterLib();
     }
-    function setTab(t) {
+    function setTab(t, keepFocus) {
         hubTab = Math.max(0, Math.min(1, t));
         page = 0;
         searchOpen = false;
         query = "";
-        tabsFocus = false;
+        tabsFocus = !!keepFocus;
         gearFocus = false;
         bellFocus = false;
         searchFocus = false;
@@ -343,7 +343,7 @@ PanelWindow {
             if (gearFocus) { if (d < 0) { gearFocus = false; bellFocus = true; } }
             else if (bellFocus) { if (d < 0) { bellFocus = false; searchFocus = true; } else { bellFocus = false; gearFocus = true; } }
             else if (searchFocus) { if (d < 0) searchFocus = false; else { searchFocus = false; bellFocus = true; } }
-            else setTab(hubTab + (d < 0 ? -1 : 1));
+            else setTab(hubTab + (d < 0 ? -1 : 1), true);
         }
         else if (page === 0) home.move(d);
         else if (page === -1) store.move(d, 0);
@@ -450,7 +450,7 @@ PanelWindow {
                 opacity: Math.min(1, win.intro * 2.5) * (1 - settings.reveal) * (1 - win.launchT) * (1 - home.navT)   // viii-header
                 y: -12 * home.navT
                 visible: opacity > 0.01
-                onTabClicked: index => { win.page = index - 1; win.tabsFocus = false; }
+                onTabClicked: index => win.setTab(index)
                 onSettingsClicked: win.openSettings()
                 onHistoryClicked: win.openHistory()
                 onSearchClicked: win.openSearch()
@@ -522,7 +522,7 @@ PanelWindow {
                 visible: win.settingsOpen || settings.reveal > 0.01
                 enabled: win.settingsOpen
                 onCloseRequested: win.closeSettings()
-                onWallstoreRequested: { win.closeSettings(); win.openStore(); }
+                onWallstoreRequested: { win.closeSettings(); win.focusStoreTile(); }
                 onLibraryRequested: { win.closeSettings(); win.page = 1; win.tabsFocus = false; }
             }
             Connections {

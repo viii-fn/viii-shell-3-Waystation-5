@@ -25,11 +25,11 @@ Item {
     signal launched(var entry, real x, real y, real w, real h)
 
     // geometry in design pixels, measured from the real PS5 home screen scaled to 1366 wide
-    readonly property real small: 80
-    readonly property real sel: 130
+    readonly property real small: 67
+    readonly property real sel: 122
     readonly property real gap: 4
     readonly property real padL: 128
-    readonly property real rowTop: 108
+    readonly property real rowTop: 82
     readonly property real d: sel - small
     // extra space on each side of the selected tile (set by viii-sel-margin.sh)
     readonly property real selMargin: 4
@@ -353,8 +353,8 @@ Item {
     // ---- the PS5 label: name under the small tiles, right of the focused tile; on in-page
     // navigation it follows the selected icon up into the bar ----
     Txt {
-        readonly property real baseX: root.padL + (root.sel + root.selMargin + 10) * (1 - root.c) + (root.small + 12) * root.c
-        readonly property real baseY: root.rowTop + 4 + root.small + 12 - root.rowLift * root.navT
+        readonly property real baseX: root.padL + (root.sel + root.selMargin + 13) * (1 - root.c) + (root.small + 12) * root.c
+        readonly property real baseY: root.rowTop + 4 + root.small + 21 - root.rowLift * root.navT
         x: baseX * (1 - root.navT) + (root.headX + root.headS + 16) * root.navT
         y: baseY * (1 - root.navT) + (root.headY + 4) * root.navT
         width: 700
@@ -433,7 +433,7 @@ Item {
         y: root.restY + (root.focusY - root.restY) * root.c
         lift: root.c
         focusIdx: (root.inContent && root.wall) ? root.wCard : -1
-        viewH: 768 - root.focusY
+        viewH: root.height - root.focusY
         opacity: root.wall ? root.infoZ * root.infoIn : 0
         visible: opacity > 0.01
         transform: Translate { x: (1 - root.infoIn) * 18 }
@@ -462,7 +462,7 @@ Item {
         y: root.restY + (root.focusY - root.restY) * root.c
         lift: root.c
         focusIdx: root.inContent ? root.wCard : -1
-        viewH: 768 - root.focusY
+        viewH: root.height - root.focusY
         opacity: root.welcome ? root.infoZ * root.infoIn : 0
         visible: opacity > 0.01
         transform: Translate { x: (1 - root.infoIn) * 18 }

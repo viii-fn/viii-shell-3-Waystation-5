@@ -195,6 +195,7 @@ FocusScope {
     }
     property string wifiPassword: ""
     property var pendingNetwork: null
+    property string pendingIntent: ""        // "connect" or "disconnect": what we asked for
     property var pendingBluetooth: null
     property bool networkBusy: false
 
@@ -266,6 +267,18 @@ FocusScope {
     }
     function baseName(p) { const s = String(p).split("/"); return s[s.length - 1]; }
 
+    // Stable Wi-Fi row order: connected network first, then names A-Z. NetworkManager pushes
+    // signal updates all the time, so without a deterministic order the list was rebuilt in a
+    // new order on every scan tick and the cursor jumped to a different network.
+    function wifiAt(i) {
+        const src = wifiNetworks.slice();
+        src.sort((a, b) => {
+            if (!!a.connected !== !!b.connected) return a.connected ? -1 : 1;
+            return String(a.name || "").localeCompare(String(b.name || ""));
+        });
+        return src[i];
+    }
+
     // Every category is a list of sub-menus; every sub-menu is a list of rows for the right pane.
     // row kinds: info (value only) · action (Enter) · toggle · slider · choice (check mark)
     function itemsFor(ci) {
@@ -277,8 +290,10 @@ FocusScope {
         case "network": {
             const nets = [];
             for (let i = 0; i < Math.min(12, wifiNetworks.length); i++) {
-                const n = wifiNetworks[i];
-                nets.push({ title: n.name, desc: (n.known ? "Saved  ·  " : "") + Math.round(n.signalStrength * 100) + "% signal",
+                const n = wifiAt(i);
+                if (!n) continue;
+                const sig = Math.round(Math.max(0, Math.min(1, Number(n.signalStrength) || 0)) * 100);
+                nets.push({ title: n.name, desc: (n.known ? "Saved  ·  " : "") + sig + "% signal",
                             action: "wifi-network:" + i, kind: "action" });
             }
             return [
@@ -385,7 +400,7 @@ FocusScope {
 
     function valueFor(action) {
         if (action.indexOf("wifi-network:") === 0) {
-            const n = wifiNetworks[parseInt(action.split(":")[1])];
+            const n = wifiAt(parseInt(action.split(":")[1]));
             return !n ? "" : (n.connected ? "Connected" : (n.stateChanging ? "Connecting…" : ""));
         }
         if (action.indexOf("bt-device:") === 0) {
@@ -475,6 +490,7 @@ FocusScope {
         if (!network || network.stateChanging) return;
         if (network.connected) {
             pendingNetwork = network;
+            pendingIntent = "disconnect";
             networkBusy = true;
             connectionTimer.restart();
             network.disconnect();
@@ -483,6 +499,7 @@ FocusScope {
         }
         if (network.known || network.security === WifiSecurityType.Open) {
             pendingNetwork = network;
+            pendingIntent = "connect";
             networkBusy = true;
             connectionTimer.restart();
             setStatus("Connecting to " + network.name + "…", "loading");
@@ -511,6 +528,7 @@ FocusScope {
             return;
         }
         const psk = wifiPassword;
+        pendingIntent = "connect";
         networkBusy = true;
         connectionTimer.restart();
         closePrompt();
@@ -748,7 +766,7 @@ FocusScope {
         const a = String(row.action);
         if (a !== "restart" && a !== "poweroff") armed = "";
         if (a.indexOf("wifi-network:") === 0) {
-            connectNetwork(wifiNetworks[parseInt(a.split(":")[1])]);
+            connectNetwork(wifiAt(parseInt(a.split(":")[1])));
             return;
         }
         if (a.indexOf("bt-device:") === 0) {
@@ -1028,12 +1046,17 @@ FocusScope {
             root.setStatus("Connection failed · check the password or try again", "error");
         }
         function onConnectedChanged() {
-            if (root.pendingNetwork && root.networkBusy) {
-                root.networkBusy = false;
-                connectionTimer.stop();
-                root.setStatus((root.pendingNetwork.connected ? "Connected to " : "Disconnected from ")
-                    + root.pendingNetwork.name, "success");
-            }
+            // Only report the change we asked for. NetworkManager drops the old network as
+            // part of a connect, which used to flash "Disconnected from …" before the new
+            // one came up.
+            if (!root.pendingNetwork || !root.networkBusy) return;
+            const up = root.pendingNetwork.connected;
+            if (root.pendingIntent === "connect" && !up) return;
+            if (root.pendingIntent === "disconnect" && up) return;
+            root.networkBusy = false;
+            connectionTimer.stop();
+            root.setStatus((up ? "Connected to " : "Disconnected from ")
+                + root.pendingNetwork.name, "success");
         }
     }
     Connections {

@@ -99,21 +99,67 @@ Item {
         }
     }
 
-    // Welcome glyph: the Arch logo (vector path, only created on the Welcome tile)
-    Loader {
+    // Welcome glyph: the four PlayStation button marks (square, triangle, cross, circle) drawn
+    // as thin white outlines, exactly like the icon on the console's Welcome tile.
+    Item {
+        id: welcomeGlyph
         anchors.centerIn: parent
-        active: root.isWelcome
+        visible: root.isWelcome
         opacity: root.shade
-        scale: Math.min(root.width, root.height) * 0.52 / 24
-        sourceComponent: Shape {
-            width: 24; height: 24
+        width: 24; height: 24
+        scale: Math.min(root.width, root.height) * 0.42 / 24
+        Shape {
+            anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
+
+            // square (top left)
             ShapePath {
-                strokeWidth: -1
-                fillColor: Theme.fg
-                PathSvg {
-                    path: "M11.39 0.605 C10.376 3.092 9.764 4.72 8.635 7.132 C9.328 7.866 10.178 8.721 11.558 9.686 C10.074 9.076 9.062 8.462 8.306 7.826 C6.86 10.842 4.596 15.138 0 23.395 C3.612 21.31 6.412 20.025 9.021 19.533 A6.61 6.61 0 0 1 8.85 17.986 L8.853 17.871 C8.911 15.556 10.114 13.776 11.54 13.898 C12.966 14.018 14.074 15.994 14.018 18.307 A6.52 6.52 0 0 1 13.872 19.55 C16.452 20.055 19.247 21.335 22.834 23.407 C22.129 22.112 21.502 20.944 20.899 19.827 C19.952 19.093 18.965 18.139 16.952 17.134 C18.336 17.494 19.328 17.909 20.102 18.374 C13.03 7.857 12.39 5.964 11.39 0.605 Z"
-                }
+                strokeWidth: 1.5
+                strokeColor: Theme.fg
+                fillColor: "transparent"
+                capStyle: ShapePath.SquareCap
+                joinStyle: ShapePath.MiterJoin
+                startX: 4.6; startY: 4.6
+                PathLine { x: 11.4; y: 4.6 }
+                PathLine { x: 11.4; y: 11.4 }
+                PathLine { x: 4.6; y: 11.4 }
+                PathLine { x: 4.6; y: 4.6 }
+            }
+            // triangle (top right)
+            ShapePath {
+                strokeWidth: 1.5
+                strokeColor: Theme.fg
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                startX: 17; startY: 4.1
+                PathLine { x: 21; y: 11.4 }
+                PathLine { x: 13; y: 11.4 }
+                PathLine { x: 17; y: 4.1 }
+            }
+            // cross (bottom left)
+            ShapePath {
+                strokeWidth: 1.5
+                strokeColor: Theme.fg
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                startX: 4.7; startY: 13.7
+                PathLine { x: 11.3; y: 20.3 }
+            }
+            ShapePath {
+                strokeWidth: 1.5
+                strokeColor: Theme.fg
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                startX: 11.3; startY: 13.7
+                PathLine { x: 4.7; y: 20.3 }
+            }
+            // circle (bottom right)
+            ShapePath {
+                strokeWidth: 1.5
+                strokeColor: Theme.fg
+                fillColor: "transparent"
+                PathAngleArc { centerX: 17; centerY: 17; radiusX: 3.7; radiusY: 3.7; startAngle: 0; sweepAngle: 360 }
             }
         }
     }
@@ -152,23 +198,14 @@ Item {
         }
     }
 
-    // Wallstore glyph: a picture frame with a sun and two hills
-    Item {
+    // Wallstore glyph: a shopping bag, like the PS Store tile at the left of the row
+    Txt {
         anchors.centerIn: parent
         visible: root.isWall
         opacity: root.shade
-        width: Math.min(root.width, root.height) * 0.50
-        height: width * 0.74
-        Rectangle {
-            anchors.fill: parent
-            radius: width * 0.14
-            color: "transparent"
-            border.width: Math.max(2, width * 0.07)
-            border.color: Theme.fg
-            clip: true
-            Rectangle { x: parent.width * 0.66; y: parent.height * 0.18; width: parent.width * 0.16; height: width; radius: width / 2; color: Theme.fg }
-            Rectangle { x: parent.width * 0.06; y: parent.height * 0.52; width: parent.width * 0.46; height: width; rotation: 45; radius: width * 0.08; color: Theme.fg; opacity: 0.85 }
-            Rectangle { x: parent.width * 0.38; y: parent.height * 0.62; width: parent.width * 0.40; height: width; rotation: 45; radius: width * 0.08; color: Theme.fg; opacity: 0.65 }
-        }
+        text: "\uf290"
+        font.family: Theme.iconFont
+        font.pixelSize: Math.min(root.width, root.height) * 0.52
+        color: Theme.fg
     }
 }

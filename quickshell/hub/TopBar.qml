@@ -7,6 +7,7 @@ import "../core"
 Item {
     id: root
     property int page: 0
+    property int tab: 0                  // 0 = Games, 1 = Media (the two PS5 home tabs)
     property bool tabsFocus: false
     property bool gearFocus: false
     property bool bellFocus: false
@@ -22,65 +23,54 @@ Item {
 
     SystemClock { id: clk; precision: SystemClock.Minutes }
 
-    // viii-psstore: icon tabs, like the PS5's April 2026 home screen (Wallstore | Home | Library). The current tab also
-    // shows its name. Tab i is page i - 1 (-1 Wallstore, 0 Home, 1 Library). Tab / Shift+Tab (or PageDown / PageUp) do what
-    // R1 / L1 do on the console.
+    // viii-ps5-tabs: the PS5 header, exactly like the console: "Games" and "Media", the
+    // current one bold white and the other dim. The Wallstore and Library are no longer
+    // tabs: Wallstore is a tile in the row and Library is the grid tile at its end.
+    // When the header takes keyboard focus, the active tab gets the universal GlassRing.
     Row {
         x: 54
-        y: 38
-        spacing: 6
+        y: 30
+        spacing: 34
         Repeater {
-            model: [
-                { icon: "\uf290", label: "Wallstore" },
-                { icon: "\uf11b", label: "Home" },
-                { icon: "\uf00a", label: "Library" }
-            ]
+            model: ["Games", "Media"]
             delegate: Item {
                 id: tab
-                required property var modelData
+                required property string modelData
                 required property int index
-                readonly property bool cur: root.page === index - 1
-                width: 14 + 22 + (cur ? 8 + lbl.implicitWidth : 0) + 14
-                height: 42
-                Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.out } }
+                readonly property bool cur: root.tab === index
+                readonly property bool hot: tabArea.containsMouse && !root.tabsFocus
+                readonly property bool ringOn: root.tabsFocus && tab.cur
+                    && !root.gearFocus && !root.bellFocus && !root.searchFocus
+                width: lbl.implicitWidth + 24
+                height: 44
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 21
-                    color: Theme.glassHi
-                    opacity: (tab.cur && root.tabsFocus && !root.gearFocus && !root.bellFocus) ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 180 } }
-                }
-                Txt {
-                    x: 14
-                    width: 22
-                    horizontalAlignment: Text.AlignHCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: tab.modelData.icon
-                    font.family: Theme.iconFont
-                    font.pixelSize: 20
-                    color: tab.cur ? Theme.fg : Theme.fgDim
-                }
                 Txt {
                     id: lbl
-                    x: 14 + 22 + 8
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: tab.modelData.label
-                    font.pixelSize: 19
-                    font.weight: Font.Bold
-                    opacity: tab.cur ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 220 } }
+                    anchors.centerIn: parent
+                    text: tab.modelData
+                    font.pixelSize: 25
+                    font.weight: tab.cur ? Font.Bold : Font.Normal
+                    color: (tab.cur || tab.hot) ? Theme.fg : Theme.fgDim
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
-                Rectangle {
-                    x: 14
-                    y: parent.height - 2
-                    height: 3
-                    radius: 1.5
-                    width: tab.cur ? parent.width - 28 : 0
-                    color: Theme.fg
-                    Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.out } }
+                GlassRing {
+                    x: -10; y: -2
+                    width: parent.width + 20
+                    height: parent.height + 4
+                    radius: 11
+                    thickness: 2.5
+                    shade: true
+                    animated: tab.ringOn
+                    opacity: tab.ringOn ? 1 : 0
+                    visible: opacity > 0.01
                 }
-                MouseArea { anchors.fill: parent; onClicked: root.tabClicked(tab.index) }
+                MouseArea {
+                    id: tabArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.tabClicked(tab.index)
+                }
             }
         }
     }

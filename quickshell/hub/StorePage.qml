@@ -181,7 +181,7 @@ Item {
     // ---- ribbon scroll ----
     property real chipScroll: 0
     Behavior on chipScroll { NumberAnimation { duration: Motion.scroll; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.out } }
-    readonly property real ribbonW: 1366 - 2 * x0
+    readonly property real ribbonW: width - 2 * x0
     function chipScrollTo(i) {
         const it = chipRep.itemAt(i);
         if (!it) { chipScroll = 0; return; }
@@ -253,7 +253,7 @@ Item {
             readonly property string path: root.items[index] !== undefined ? root.items[index] : ""
             readonly property bool curTile: index === root.cur
             // only tiles near the screen get a body (picture, scrim, texts); the rest is an empty Item
-            readonly property bool near: x < 1366 + 40 && x + width > -40
+            readonly property bool near: x < root.width + 40 && x + width > -40
             x: root.x0 + (index - root.f) * root.stride
             y: root.tileY
             width: root.tileW

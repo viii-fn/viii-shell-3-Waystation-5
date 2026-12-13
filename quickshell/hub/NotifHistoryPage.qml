@@ -128,10 +128,10 @@ Item {
 
     Item {
         id: content
-        width: 1366
-        height: 768
-        x: (root.width - width) / 2
-        y: (root.height - height) / 2
+        width: root.width
+        height: root.height
+        x: 0
+        y: 0
         transform: Translate { y: (1 - root.t) * 30 }
 
         Txt { x: 72; y: 38; text: "Notifications"; font.pixelSize: 30; font.weight: Font.Bold }
@@ -145,7 +145,7 @@ Item {
         // Clear all (Up from the first row, or click)
         Item {
             id: clearBtn
-            x: 1366 - 72 - width
+            x: content.width - 72 - width
             y: 36
             width: 250
             height: 46
