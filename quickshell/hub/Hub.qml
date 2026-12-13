@@ -343,8 +343,7 @@ PanelWindow {
             if (gearFocus) { if (d < 0) { gearFocus = false; bellFocus = true; } }
             else if (bellFocus) { if (d < 0) { bellFocus = false; searchFocus = true; } else { bellFocus = false; gearFocus = true; } }
             else if (searchFocus) { if (d < 0) searchFocus = false; else { searchFocus = false; bellFocus = true; } }
-            else if (page === 1 && d > 0) searchFocus = true;
-            else page = Math.max(-1, Math.min(1, page + d));
+            else setTab(hubTab + (d < 0 ? -1 : 1));
         }
         else if (page === 0) home.move(d);
         else if (page === -1) store.move(d, 0);
