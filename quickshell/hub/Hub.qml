@@ -440,6 +440,7 @@ PanelWindow {
                 id: bar
                 width: parent.width
                 page: win.page
+                tab: win.hubTab
                 tabsFocus: win.tabsFocus
                 gearFocus: win.gearFocus
                 bellFocus: win.bellFocus
