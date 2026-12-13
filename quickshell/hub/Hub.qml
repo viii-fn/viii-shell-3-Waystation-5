@@ -50,6 +50,9 @@ PanelWindow {
 
     // ---- state ----
     property int page: 0                 // 0 = Apps (home row), 1 = Library
+    property int hubTab: 0               // 0 = Games, 1 = Media (the two PS5 home tabs)
+    property var gamesEntries: []        // Games row: Wallstore, Welcome, games, Library
+    property var mediaEntries: []        // Media row: audio/video players
     property bool tabsFocus: false
     property bool gearFocus: false       // top-bar Settings gear has keyboard focus
     property bool launching: false
@@ -63,10 +66,14 @@ PanelWindow {
     }
 
     // ---- design-space scaling ----
+    // The UI is drawn in a 1366x768 design space and scaled uniformly. dW/dH are the design-space
+    // size of the real screen (which can differ from 16:9), and contentX centres the original
+    // 1366-wide column when the display is wider than 16:9 instead of leaving it stuck to the left.
     readonly property real s: Math.max(0.1, Math.min(width / 1366, height / 768))
     readonly property real dW: width / s
     readonly property real dH: height / s
     readonly property real vOff: Math.max(0, (dH - 768) / 2)
+    readonly property real contentX: Math.max(0, (dW - 1366) / 2)
     readonly property bool appsMissing: home.entries.length <= 1 || libAll.length === 0
 
     // viii-psstore: the Wallstore is a tab (page -1), not a tile. It is selected through this fixed entry
@@ -81,13 +88,37 @@ PanelWindow {
         return p.charAt(0) === "/" ? "file://" + p : p;
     }
 
-    // viii-ps5hub: Explore is merged into the Welcome page (widgets + news feeds), so it has no tile of its own
+    // viii-ps5-tabs: the home screen has two tabs, Games and Media, like the console. The
+    // Wallstore is no longer a tab: it is an ordinary tile at the left of the Games row
+    // (where the PS Store sits on the PS5), and the Library is the grid tile at the end.
+    function entriesForTab(t) { return t === 1 ? mediaEntries : gamesEntries; }
+    function applyTab(reset) {
+        home.entries = entriesForTab(hubTab);
+        if (reset) home.reset();
+    }
     function rebuild() {
-        // viii-psstore: like the PS5 since April 2026 the home row is Welcome plus the games; Wallstore and Library are tabs
-        home.entries = [{ isWelcome: true, name: "Welcome", id: "viii.welcome" }].concat(Apps.ranked(9));
-        home.reset();
+        const wall = { isWall: true, name: "Wallstore", id: "viii.wallstore" };
+        const welcome = { isWelcome: true, name: "Welcome", id: "viii.welcome" };
+        const library = { isLibrary: true, name: "Library", id: "viii.library" };
+        gamesEntries = [wall, welcome].concat(Apps.games(9), [library]);
+        mediaEntries = Apps.media(9);
+        if (mediaEntries.length === 0) mediaEntries = Apps.games(9);
+        applyTab(true);
         libAll = Apps.alphabetical();
         filterLib();
+    }
+    function setTab(t) {
+        hubTab = Math.max(0, Math.min(1, t));
+        page = 0;
+        searchOpen = false;
+        query = "";
+        tabsFocus = false;
+        gearFocus = false;
+        bellFocus = false;
+        searchFocus = false;
+        applyTab(true);
+        root.forceActiveFocus();
+        tint();
     }
 
     // ---- search: type any letter to jump to the Library and filter it ----
@@ -174,6 +205,7 @@ PanelWindow {
         bellFocus = false;
         historyOpen = false;
         gearFocus = false;
+        hubTab = 0;
         rebuild();
         page = 0;
         tabsFocus = false;
@@ -236,15 +268,36 @@ PanelWindow {
     onQueryChanged: filterLib()
     onPageChanged: { if (page !== 1) { query = ""; searchOpen = false; searchFocus = false; } if (page !== 0) { home.inCards = false; home.inContent = false; home.prompt = false; } }
 
-    function openStore() {                  // viii-psstore: the Wallstore is a tab now (Settings and the old entry points land here)
+    function openStore() {                  // "Browse all" in the Wallstore opens the full wallpaper page
         historyOpen = false;
         page = -1;
         tabsFocus = false; gearFocus = false; bellFocus = false; searchFocus = false;
         root.forceActiveFocus();
     }
-    function shiftPage(d) {                 // L1 / R1: Tab or PageDown = next tab, Shift+Tab or PageUp = previous
-        page = Math.max(-1, Math.min(1, page + d));
+    // Settings → Change Wallpaper lands on the Wallstore tile in the Games row, exactly
+    // where the PS Store sits on the console.
+    function focusStoreTile() {
+        historyOpen = false;
+        storeOpen = false;
+        hubTab = 0;
+        applyTab(false);
+        page = 0;
+        let idx = 0;
+        for (let i = 0; i < home.entries.length; i++)
+            if (home.entries[i] && home.entries[i].isWall === true) { idx = i; break; }
+        home.animateF = false;
+        home.current = idx;
+        home.f = idx;
+        home.animateF = true;
+        home.inContent = false;
+        home.wCard = 0;
         tabsFocus = false; gearFocus = false; bellFocus = false; searchFocus = false;
+        root.forceActiveFocus();
+        tint();
+    }
+    function shiftPage(d) {                 // L1 / R1: Tab or PageDown cycles Games and Media
+        if (page !== 0) { setTab(0); return; }
+        setTab((hubTab + (d < 0 ? -1 : 1) + 2) % 2);
     }
     function openHistory() {
         historyOpen = true;
@@ -411,7 +464,7 @@ PanelWindow {
                 shown: win.shown
                 focused: win.ringFocus
                 opacity: (1 - Math.abs(win.pageT)) * (1 - settings.reveal) * (1 - win.launchT)
-                x: 48 * Math.max(0, -win.pageT)                 // viii-psstore: slides away to the right when the Wallstore arrives
+                x: win.contentX + 48 * Math.max(0, -win.pageT)      // viii-psstore: slides away to the right when the Wallstore arrives
                 y: win.vOff - 26 * Math.max(0, win.pageT) - 18 * settings.reveal
                 scale: 1 - 0.025 * settings.reveal
                 visible: opacity > 0.01
@@ -442,7 +495,7 @@ PanelWindow {
                 active: win.page === -1
                 focused: win.ringFocus && win.page === -1
                 opacity: Math.max(0, -win.pageT) * (1 - settings.reveal) * (1 - win.launchT)
-                x: -48 * (1 - Math.max(0, -win.pageT))
+                x: win.contentX - 48 * (1 - Math.max(0, -win.pageT))
                 y: win.vOff - 18 * settings.reveal
                 visible: opacity > 0.01
             }
@@ -461,10 +514,10 @@ PanelWindow {
 
             SettingsPage {
                 id: settings
-                width: 1366
-                height: 768
-                x: (parent.width - 1366) / 2
-                y: (parent.height - 768) / 2
+                width: win.dW
+                height: win.dH
+                x: 0
+                y: 0
                 active: win.settingsOpen
                 visible: win.settingsOpen || settings.reveal > 0.01
                 enabled: win.settingsOpen

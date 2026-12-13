@@ -97,16 +97,31 @@ Item {
         if (d.type === UPowerDeviceType.GamingInput) return "gamepad";
         return "device";
     }
+    function battName(d, kind) {
+        if (!d) return "Device";
+        const m = String(d.model || "").trim();
+        if (m !== "") return m;
+        if (kind === "laptop") return "Laptop";
+        if (kind === "gamepad") return "Wireless Controller";
+        return "Accessory";
+    }
+    function battTone(b) {
+        if (b.charging) return "#6bdc8b";
+        if (b.pct < 0.15) return "#ff6b6b";
+        if (b.pct < 0.30) return "#ffb454";
+        return Qt.rgba(1, 1, 1, 0.78);
+    }
     readonly property var batts: {
         if (!root.active) return [];
         const out = [];
         const main = UPower.displayDevice;
-        if (main && main.isPresent) out.push({ kind: "laptop", pct: main.percentage, charging: isCharging(main) });
+        if (main && main.isPresent) out.push({ kind: "laptop", name: root.battName(main, "laptop"), pct: main.percentage, charging: isCharging(main) });
         const list = UPower.devices ? UPower.devices.values : [];
         for (let i = 0; i < list.length; i++) {
             const d = list[i];
             if (!d || d === main || d.powerSupply || d.isLaptopBattery || !(d.percentage > 0)) continue;
-            out.push({ kind: root.battKind(d), pct: d.percentage, charging: isCharging(d) });
+            const kind = root.battKind(d);
+            out.push({ kind: kind, name: root.battName(d, kind), pct: d.percentage, charging: isCharging(d) });
         }
         return out.slice(0, 3);
     }
@@ -356,31 +371,57 @@ Item {
         Item { id: body; anchors.fill: parent }
     }
 
-    // a progress ring with a number inside (PS5 controller battery)
-    component Ring: Item {
-        id: ring
+    // A PS5-style battery cell: the device glyph and a small battery level glyph inside a
+    // coloured border. The border is green while charging, amber/red when low, white otherwise.
+    component BatteryCell: Item {
+        id: cell
         property real value: 0
         property color tone: Theme.fg
-        property string label: ""
-        width: 40; height: 40
-        Shape {
+        property string kind: "device"
+        width: 56; height: 56
+
+        Rectangle {
             anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeWidth: 4
-                strokeColor: Qt.rgba(1, 1, 1, 0.14)
-                fillColor: "transparent"
-                PathAngleArc { centerX: 20; centerY: 20; radiusX: 17; radiusY: 17; startAngle: 0; sweepAngle: 360 }
+            radius: width / 2
+            color: Qt.rgba(0.05, 0.06, 0.08, 0.55)
+            border.width: 3
+            border.color: cell.tone
+        }
+
+        DeviceGlyph {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 8
+            size: 24
+            kind: cell.kind
+            color: Theme.fg
+        }
+
+        // tiny battery gauge under the device, like the PS5 controller cards
+        Item {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 37
+            width: 24; height: 11
+            Rectangle {
+                width: 20; height: 11
+                radius: 3
+                color: "transparent"
+                border.width: 1
+                border.color: cell.tone
+                Rectangle {
+                    x: 2; y: 2
+                    height: 7
+                    radius: 1.5
+                    width: Math.max(1, 16 * Math.max(0, Math.min(1, cell.value)))
+                    color: cell.tone
+                }
             }
-            ShapePath {
-                strokeWidth: 4
-                strokeColor: ring.tone
-                fillColor: "transparent"
-                capStyle: ShapePath.RoundCap
-                PathAngleArc { centerX: 20; centerY: 20; radiusX: 17; radiusY: 17; startAngle: -90; sweepAngle: Math.max(6, 360 * Math.min(1, ring.value)) }
+            Rectangle {
+                x: 21; y: 3
+                width: 2; height: 5
+                radius: 1
+                color: cell.tone
             }
         }
-        Txt { anchors.centerIn: parent; text: ring.label; font.pixelSize: 11; font.weight: Font.DemiBold }
     }
 
     // weather glyph
@@ -678,22 +719,49 @@ Item {
 
                 Txt { visible: root.batts.length === 0; x: 18; y: 56; text: "No battery detected"; font.pixelSize: 14; color: Theme.fgDim }
                 Item {
-                    x: 18; y: 50
-                    width: parent.width - 36; height: 44
+                    x: 18; y: 40
+                    width: parent.width - 36; height: 58
                     Repeater {
                         model: root.batts
                         delegate: Item {
                             id: bat
                             required property var modelData
                             required property int index
-                            x: index * 112
-                            width: 108; height: 44
-                            Ring {
+                            // With one accessory the name sits beside it; with two or more the
+                            // card keeps only the bordered cells, exactly like the PS5 battery row.
+                            readonly property real cellX: root.batts.length === 1 ? 0 : index * 64
+                            x: cellX
+                            width: root.batts.length === 1 ? parent.width : 56
+                            height: 58
+                            BatteryCell {
                                 value: bat.modelData.pct
-                                label: String(Math.round(bat.modelData.pct * 100))
-                                tone: bat.modelData.charging ? "#6bdc8b" : (bat.modelData.pct < 0.15 ? "#ff6b6b" : Theme.fg)
+                                tone: root.battTone(bat.modelData)
+                                kind: bat.modelData.kind
                             }
-                            DeviceGlyph { x: 50; y: 10; size: 20; kind: bat.modelData.kind; color: Theme.fg }
+                            Column {
+                                visible: root.batts.length === 1
+                                x: 70
+                                y: 3
+                                width: parent.width - 70
+                                spacing: 5
+                                Txt {
+                                    width: parent.width
+                                    text: bat.modelData.name
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 16
+                                    font.weight: Font.DemiBold
+                                }
+                                Txt {
+                                    width: parent.width
+                                    text: Math.round(bat.modelData.pct * 100) + "%"
+                                        + (bat.modelData.charging ? "  \u00b7  Charging" : "")
+                                        + (bat.modelData.pct < 0.15 && !bat.modelData.charging ? "  \u00b7  Low" : "")
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 13
+                                    color: bat.modelData.charging ? "#6bdc8b"
+                                        : (bat.modelData.pct < 0.15 ? "#ff6b6b" : Theme.fgDim)
+                                }
+                            }
                         }
                     }
                 }

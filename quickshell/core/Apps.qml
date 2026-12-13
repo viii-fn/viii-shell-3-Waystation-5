@@ -28,6 +28,26 @@ Singleton {
         return list.slice(0, n).map(x => x.e);
     }
 
+    // Games / Media tabs of the PS5 home screen. Desktop entries do not have a reliable
+    // game flag, so a "game" is anything that is not an audio/video player; the media row
+    // is made of the entries whose desktop categories say AudioVideo or Player.
+    function isMedia(entry) {
+        const c = String(entry && entry.categories || "").toLowerCase();
+        return c.indexOf("audiovideo") >= 0 || c.indexOf("player") >= 0
+            || c.indexOf("video") >= 0 || c.indexOf("audio") >= 0;
+    }
+    function media(n) {
+        const list = visible().filter(isMedia);
+        list.sort((a, b) => a.name.localeCompare(b.name));
+        return list.slice(0, n);
+    }
+    function games(n) {
+        const list = visible().filter(e => !isMedia(e));
+        const scored = list.map(e => ({ e: e, s: ScreenTime.sum(e, 7) }));
+        scored.sort((a, b) => (b.s - a.s) || a.e.name.localeCompare(b.e.name));
+        return scored.slice(0, n).map(x => x.e);
+    }
+
     function iconPath(entry) {
         const name = entry.icon || "application-x-executable";
         if (name.charAt(0) === "/") return name;
