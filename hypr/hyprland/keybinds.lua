@@ -3,10 +3,10 @@
 local fn = require("hyprland.functions")
 
 -- Shell (DMS)
-hl.bind("SUPER + Return", hl.dsp.exec_cmd("dms ipc call spotlight toggle"))
-hl.bind("SUPER + I", hl.dsp.exec_cmd("dms ipc call settings toggle"))
-hl.bind("SUPER + N", hl.dsp.exec_cmd("dms ipc call notifications toggle"))
-hl.bind("SUPER + V", hl.dsp.exec_cmd("dms ipc call clipboard toggle"))
+hl.bind("SUPER + Return", hl.dsp.global("shell:launcher"))
+hl.bind("SUPER + I", hl.dsp.global("shell:settings"))
+hl.bind("SUPER + N", hl.dsp.global("shell:ward"))
+hl.bind("SUPER + P", hl.dsp.global("shell:pact"))
 hl.bind("CTRL + ALT + Delete", hl.dsp.exec_cmd("dms ipc call powermenu toggle"))
 hl.bind("SUPER + Escape", hl.dsp.exec_cmd("dms ipc call powermenu toggle"))
 
